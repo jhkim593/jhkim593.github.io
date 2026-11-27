@@ -50,32 +50,11 @@ KEDA ScaledJob이 RabbitMQ Queue에 처리 대기 중인 메세지를 감지하�
 Job은 파드가 종료되어야 완료되기 때문에, 분석 파드는 **분석이 끝난 시점에 스스로 종료**되도록 만들었습니다. 흐름은 다음과 같습니다.
 
 ```
-메시지 수신 → 분석 진행(ING) → 분석 완료(COMPLETED) → entrypoint 루프 탈출 → 컨테이너 종료 → Job 완료
+메시지 수신 → 분석 진행(ING) → 분석 완료(COMPLETED) → 컨테이너 종료 → Job 완료
 ```
 
 - 분석 파드는 IDLE 상태일 때만 Queue에서 메세지를 하나 가져오고, 가져오면 **ING** 상태가 되어 더 이상 메세지를 받지 않습니다.
-- 분석이 끝나면 **COMPLETED** 상태가 됩니다. (분석은 15초 Sleep으로 대체했습니다.)
-- entrypoint.sh는 `/get/status` API로 상태를 확인하다가 COMPLETED가 되면 종료되고 Job이 완료됩니다.
-
-<br>
-
-entrypoint.sh 코드는 아래와 같습니다.
-
-```bash
-#!/bin/bash
-
-java -jar analysis.jar &
-
-while true; do
-    status=$(curl -s http://$MY_POD_IP:8082/get/status)
-    if [[ $status == "COMPLETED" ]]; then
-        echo "Job is completed"
-        break
-    fi
-    sleep 2
-done
-```
-`$MY_POD_IP`는 파드 생성시 Downward API로 주입되는 파드 IP입니다.
+- 분석이 끝나면 **COMPLETED** 상태가 되고 컨테이너가 종료되면서 Job이 완료됩니다. (분석은 15초 Sleep으로 대체했습니다.)
 
 <br>
 
@@ -112,10 +91,6 @@ spec:
           env:
             - name: MQ_HOST
               value: "172.30.1.2"
-            - name: MY_POD_IP
-              valueFrom:
-                fieldRef:
-                  fieldPath: status.podIP
   pollingInterval: 30
   successfulJobsHistoryLimit: 5
   failedJobsHistoryLimit: 5
