@@ -26,10 +26,15 @@ pre code {
 
 .highlight {
   background-color: $grey-3;
-  border-radius: 3px;
-  line-height: 1.4;
+  border-radius: 8px;
+  font-size: .85rem;
   margin: 0 0 1rem;
-  padding: 1rem;
+  padding: 1rem 1.25rem;
+
+  // base.scss의 * { line-height: 2 } 가 span마다 걸려서 줄 간격이 벌어짐
+  * {
+    line-height: 1.85;
+  }
 
   pre {
     margin-bottom: 0;
