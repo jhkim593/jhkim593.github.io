@@ -117,3 +117,27 @@ spec:
 - **strategy: Recreate**: 이미지가 업데이트되면 placeholder도 새 이미지를 받아야 합니다. 기본값인 RollingUpdate는 기존 placeholder가 자리를 차지한 채 새 파드를 띄우므로 **노드가 추가로 생성**되게 됩니다. Recreate는 기존 파드를 먼저 종료하고 그 자리에 새 파드를 띄우므로, 노드 추가 없이 이미지만 새로 받습니다.
 
 <br>
+
+## 테스트
+
+placeholder 파드를 띄운 상태에서 실제 파드를 생성해, placeholder를 밀어내고 그 자리에 배치되는지 테스트해 보겠습니다.
+
+먼저 placeholder 파드가 `ip-192-168-235-116` 노드에 배치되어, 해당 노드가 **오버프로비저닝된 것**을 확인할 수 있습니다.
+
+```
+$ kubectl get pods -o wide
+NAME                                            READY   STATUS     RESTARTS   AGE   IP                NODE
+overprovisioning-placeholder-6969699869-c9kfx   1/1     Running    0          63s   192.168.227.168   ip-192-168-235-116.ap-northeast-2.compute.internal
+```
+
+이 상태에서 실제 파드를 생성해 보겠습니다.
+
+```
+$ kubectl get pods -o wide
+NAME                                            READY   STATUS    RESTARTS   AGE     IP                NODE
+my-app                                          1/1     Running   0          2m18s   192.168.198.86    ip-192-168-235-116.ap-northeast-2.compute.internal
+overprovisioning-placeholder-6969699869-b5vpp   1/1     Running   0          2m18s   192.168.231.207   ip-192-168-233-111.ap-northeast-2.compute.internal
+```
+
+- `my-app`은 placeholder를 밀어내고 **`ip-192-168-235-116` 노드에 바로 배치**되는 것을 확인할 수 있습니다.
+- 밀려난 placeholder 파드는 다시 Pending 상태가 되고, Karpenter가 새로 생성한 **`ip-192-168-233-111` 노드**에 배치되어 노드를 다시 오버프로비저닝하는 것을 확인할 수 있습니다.
