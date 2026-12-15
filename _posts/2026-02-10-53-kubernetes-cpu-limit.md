@@ -52,16 +52,9 @@ Kubernetes 스케줄러는 파드를 배치할 때 각 노드의 allocatable CPU
 
 <br>
 
-#### cpu.shares를 통한 CPU 할당
+#### 경합 시 CPU 할당
 
-Kubernetes는 requests 값을 리눅스 CFS(Completely Fair Scheduler)의 `cpu.shares` 값으로 변환합니다.  
-
-1000m이 1024 shares에 해당하며 변환식은 다음과 같습니다.
-> `cpu.shares = (cpu requests / 1000) * 1024`
-
-예를 들어 requests가 2000m이면 2048 shares, 500m이면 512 shares로 변환됩니다. requests를 설정하지 않으면 기본값인 2 shares가 할당됩니다.
-
-CFS는 **CPU가 부족해 경합이 발생하면 이 shares 값 비율에 따라 CPU를 할당**합니다.
+CPU가 부족해 경합이 발생하면, 리눅스 CFS 스케줄러가 **각 파드의 requests 비율에 따라 CPU를 나눠 할당**합니다. requests를 설정하지 않은 파드는 최소한의 가중치만 받아 경합 시 CPU를 거의 할당받지 못합니다.
 
 <br>
 
@@ -181,7 +174,7 @@ pod-a에 할당된 CPU 외 나머지를 pod-b와 pod-c가 requests 비율(1:1)�
 
 #### 테스트 3 — requests를 설정하지 않은 파드가 있는 경우
 
-pod-a는 requests를 설정하지 않고 pod-b와 pod-c는 requests 1000m(1024 shares)를 설정한 상태에서 CPU 경합 발생시 어떻게 분배되는지 확인했습니다.
+pod-a는 requests를 설정하지 않고 pod-b와 pod-c는 requests 1000m를 설정한 상태에서 CPU 경합 발생시 어떻게 분배되는지 확인했습니다.
 
 ```yaml
 apiVersion: v1
@@ -225,13 +218,13 @@ spec:
 ```
 <img src="/assets/images/53/4.png"  width="700" height="130"/>
 
-pod-a는 requests가 없어 기본 2 shares만 할당되므로, requests를 설정한 pod-b/c(각 1024 shares)에 비해 CPU를 거의 할당받지 못하는 것을 확인할 수 있습니다.
+pod-a는 requests가 없어 최소한의 가중치만 받으므로, requests를 설정한 pod-b/c에 비해 CPU를 거의 할당받지 못하는 것을 확인할 수 있습니다.
 
 <br>
 
 ## CPU limit 해제 시 주의사항
 
-- CPU limit을 해제하면 파드가 노드의 모든 CPU를 사용할 수 있기 때문에, **같은 노드의 모든 파드에 반드시 requests를 설정**해야 합니다. requests가 없으면 기본 2 shares만 할당되어 CPU 경합 시 CPU를 할당 받지 못합니다.
+- CPU limit을 해제하면 파드가 노드의 모든 CPU를 사용할 수 있기 때문에, **같은 노드의 모든 파드에 반드시 requests를 설정**해야 합니다. requests가 없으면 최소한의 가중치만 받아 CPU 경합 시 CPU를 할당 받지 못합니다.
 - 하나의 노드에 많은 파드가 배치되는 환경에서는 CPU limit 해제가 오히려 예측하기 어려운 성능 편차를 유발할 수 있습니다.
 - CPU limit을 해제하면 QoS가 Guaranteed에서 Burstable로 변경되므로, 노드 리소스가 부족할 때 **eviction 대상 우선순위가 높아질 수 있습니다.**
 
@@ -245,6 +238,10 @@ pod-a는 requests가 없어 기본 2 shares만 할당되므로, requests를 설�
 또한 노드에 여유 CPU가 있음에도 limit으로 인해 CPU 사용이 제한되고 있었기 때문에 **여유 CPU를 활용하면 분석 성능을 개선**할 수 있다고 판단했습니다.
 
 같은 노드에서 실행되는 **데몬셋 파드들에는 CPU requests를 설정해 경합 시에도 최소 CPU를 보장**받도록 했습니다.
+
+<br>
+
+성능 저하가 확인됐던 특정 분석 케이스를 기준으로, **CPU limit 외 조건은 동일하게 두고** 적용 전후 분석 시간을 측정했습니다.
 
 <br>
 
