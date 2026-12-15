@@ -36,9 +36,13 @@ EKS 환경에서 Swap을 사용하려면 별도 설정이 필요한데 Swap을 �
 
 <br>
 
-#### 1. 컨테이너 limit 설정
+#### 1. 컨테이너 memory request 설정
 
-Swap을 사용하더라도 컨테이너는 여전히 limit만큼만 메모리를 사용 할 수 있기 때문에 Swap을 사용하려면 **limit을 기존보다 여유롭게 설정**해야 합니다.
+컨테이너가 사용할 수 있는 Swap 양은 **memory request에 비례해 정해집니다.** `LimitedSwap` 모드에서 쿠버네티스는 다음 공식으로 컨테이너별 Swap 한도를 계산합니다.
+
+> **컨테이너 Swap 한도 = (컨테이너 Memory Request / 노드 전체 물리 RAM) x 노드 전체 가용 Swap 양**
+
+request가 클수록 더 많은 Swap을 사용할 수 있으며, 이를 통해 **특정 컨테이너가 전체 Swap을 독점하는 것을 방지**합니다.
 
 <br>
 
@@ -91,8 +95,6 @@ Swap 메모리를 적용하면서 안정적인 운영을 위해 다음과 같이
 #### 노드 당 분석 파드 2개로 제한
 
 Swap 메모리 사용을 위해 limit을 여유롭게 설정했기 때문에, 하나의 노드에 여러 분석 파드가 배치되면 메모리를 두고 경쟁이 발생할 수 있습니다. 이를 방지하기 위해 **노드 당 분석 파드를 2개로 제한**했습니다. 
-
-이 방식은 새로운 분석 요청마다 새 노드를 프로비저닝해야 하므로 약 1분 30초의 대기 시간이 추가로 발생하지만, 안정적인 성능을 유지하는 것이 더 중요하다고 판단했습니다.
 
 <br>
 
@@ -157,14 +159,7 @@ Karpenter EC2NodeClass의 `userData`를 활용해 노드 시작 시 Swap을 구�
 - `vm.min_free_kbytes` : kubelet.evictionHard 기본값이 100Mi이므로, 더 높게 설정
 - `failSwapOn: false` : Swap이 활성화된 상태에서도 kubelet이 정상 실행되도록 허용
 - `featureGates.NodeSwap: true` : 노드 Swap 기능 활성화
-- `swapBehavior: LimitedSwap` : 파드가 Swap을 제한적으로 사용하도록 허용
-
-<br>
-`LimitedSwap` 모드에서 각 컨테이너가 사용할 수 있는 Swap 양은 다음 공식으로 결정됩니다.
-
-> **컨테이너 Swap 한도 = (컨테이너 Memory Request / 노드 전체 물리 RAM) x 노드 전체 가용 Swap 양**
-
-이를 통해 쿠버네티스는 **특정 컨테이너가 전체 Swap을 독점하는 것을 방지**합니다.
+- `swapBehavior: LimitedSwap` : 파드가 memory request에 비례한 만큼만 Swap을 사용하도록 제한
 
 
 <br>
